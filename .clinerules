@@ -1,0 +1,5 @@
+# Vùng được phép sửa
+- Chỉ sửa tệp trong backend/ và frontend/src/.
+- Không sửa, không xóa tệp ngoài hai thư mục trên.
+- Không đổi tên trường ma_sv, ma_phien; không đổi đường dẫn /api/dang-ky.
+- Không đặt allow_origins thành "*".
