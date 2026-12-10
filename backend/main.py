@@ -1,16 +1,15 @@
-"""Cổng đăng ký Ngày hội việc làm — máy chủ FastAPI (CSE3051 · Buổi 3).
+"""Cổng đăng ký Ngày hội việc làm — máy chủ FastAPI (CSE3051).
 
 Chạy:  uvicorn main:app --reload
 Thử:   http://localhost:8000/docs
 """
+import os
 import sqlite3
-from pathlib import Path
+import threading
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-
-DB_PATH = Path(__file__).with_name("ngayhoi.db")
 
 app = FastAPI(title="Cổng đăng ký Ngày hội việc làm")
 
@@ -22,26 +21,32 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-
-def get_conn() -> sqlite3.Connection:
-    return sqlite3.connect(DB_PATH)
-
-
-def init_db() -> None:
-    with get_conn() as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS dang_ky (
-                id       INTEGER PRIMARY KEY AUTOINCREMENT,
-                ma_sv    TEXT NOT NULL,
-                ma_phien TEXT NOT NULL,
-                UNIQUE (ma_sv, ma_phien)
-            )
-            """
-        )
+# DB_PATH cho phép test dùng CSDL tạm (":memory:")
+db = sqlite3.connect(
+    os.getenv("DB_PATH", "ngayhoi.db"),
+    check_same_thread=False,
+    isolation_level=None,  # tự commit sau mỗi câu lệnh
+)
+khoa = threading.Lock()  # mỗi lúc chỉ một luồng dùng kết nối db
 
 
-init_db()
+def chay(sql, params=()):
+    """Chạy MỘT câu lệnh SQL an toàn giữa nhiều luồng; trả (các dòng, rowcount)."""
+    with khoa:
+        cur = db.execute(sql, params)
+        return cur.fetchall(), cur.rowcount
+
+
+chay(
+    """
+    CREATE TABLE IF NOT EXISTS dang_ky (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        ma_sv    TEXT NOT NULL,
+        ma_phien TEXT NOT NULL,
+        UNIQUE (ma_sv, ma_phien)
+    )
+    """
+)
 
 
 class DangKy(BaseModel):
@@ -52,11 +57,10 @@ class DangKy(BaseModel):
 @app.post("/api/dang-ky", status_code=201)
 def dang_ky(dk: DangKy):
     try:
-        with get_conn() as conn:
-            conn.execute(
-                "INSERT INTO dang_ky (ma_sv, ma_phien) VALUES (?, ?)",
-                (dk.ma_sv, dk.ma_phien),
-            )
+        chay(
+            "INSERT INTO dang_ky (ma_sv, ma_phien) VALUES (?, ?)",
+            (dk.ma_sv, dk.ma_phien),
+        )
     except sqlite3.IntegrityError:
         # Ràng buộc UNIQUE (ma_sv, ma_phien) bị vi phạm
         raise HTTPException(status_code=409, detail="DA_DANG_KY")
