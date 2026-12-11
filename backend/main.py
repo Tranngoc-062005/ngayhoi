@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-SUC_CHUA = 31  # số chỗ tối đa mỗi phiên
+SUC_CHUA = 30  # số chỗ tối đa mỗi phiên
 
 app = FastAPI(title="Cổng đăng ký Ngày hội việc làm")
 
