@@ -81,3 +81,12 @@ def dang_ky(dk: DangKy):
     if so_dong_moi == 0:
         raise HTTPException(status_code=409, detail="HET_CHO")
     return {"ok": True}
+
+
+@app.get("/api/con-cho")
+def con_cho(ma_phien: str):
+    """Số chỗ còn trống của một phiên (không âm)."""
+    dong, _ = chay(
+        "SELECT COUNT(*) FROM dang_ky WHERE ma_phien = ?", (ma_phien,)
+    )
+    return {"con_cho": max(SUC_CHUA - dong[0][0], 0)}
